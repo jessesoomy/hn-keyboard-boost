@@ -1,0 +1,11 @@
+{
+  "name": "hn-keyboard-boost",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal keyboard navigation for Hacker News.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs --zip",
+    "clean": "node scripts/build.mjs --clean"
+  }
+}
