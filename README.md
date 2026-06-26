@@ -16,8 +16,9 @@ HN Keyboard Boost adds lightweight shortcuts to `news.ycombinator.com` for movin
 | `Enter` | Jump immediately |
 | `Esc` | Cancel number jump |
 | `x` | HN-native collapse / reveal |
-| `o` / `O` | Open / open in new tab |
-| `c` | Comments |
+| `n` / `b` | Next / previous link in comment |
+| `o` / `O` / `p` | Open selected comment link (or story link) / open in new tab / open in private tab |
+| `c` / `.` | Comments |
 | `r` | Reply |
 | `v` | Upvote |
 | `m` | More / next page |
@@ -42,8 +43,8 @@ npm run package
 
 Outputs are written to `dist/`:
 
-- `dist/hn-keyboard-boost-firefox-0.1.0.zip`
-- `dist/hn-keyboard-boost-chrome-0.1.0.zip`
+- `dist/hn-keyboard-boost-firefox-0.1.1.zip`
+- `dist/hn-keyboard-boost-chrome-0.1.1.zip`
 - `dist/safari/`
 
 ## Local Development

@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const dist = path.join(root, "dist");
 const args = new Set(process.argv.slice(2));
 
-const sourceFiles = ["content.js"];
+const sourceFiles = ["content.js", "background.js"];
 const iconSizes = [16, 32, 48, 128];
 const packageTargets = ["firefox", "chrome"];
 
@@ -131,9 +131,14 @@ const makeManifest = (baseManifest, target) => {
     icons: Object.fromEntries(iconSizes.map((size) => [String(size), `icons/icon-${size}.png`])),
   };
 
+  delete manifest.background;
   delete manifest.browser_specific_settings;
 
   if (target === "firefox") {
+    manifest.background = {
+      scripts: ["background.js"],
+    };
+
     manifest.browser_specific_settings = {
       gecko: {
         id: "hn-keyboard-boost@jessesoo",
@@ -142,6 +147,10 @@ const makeManifest = (baseManifest, target) => {
         },
         strict_min_version: "109.0",
       },
+    };
+  } else {
+    manifest.background = {
+      service_worker: "background.js",
     };
   }
 

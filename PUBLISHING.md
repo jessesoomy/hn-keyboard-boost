@@ -10,15 +10,15 @@ npm run package
 
 Outputs:
 
-- `dist/hn-keyboard-boost-firefox-0.1.0.zip` for Firefox Add-ons.
-- `dist/hn-keyboard-boost-chrome-0.1.0.zip` for Chrome Web Store.
+- `dist/hn-keyboard-boost-firefox-0.1.1.zip` for Firefox Add-ons.
+- `dist/hn-keyboard-boost-chrome-0.1.1.zip` for Chrome Web Store.
 - `dist/safari/` as the input directory for Safari's converter.
 
 ## Firefox First
 
 Firefox Add-ons uses a free Mozilla account. If you do not already have one, create it at `https://addons.mozilla.org/developers/`.
 
-Upload `dist/hn-keyboard-boost-firefox-0.1.0.zip` as a listed extension. The Firefox build adds a stable Gecko add-on ID, a minimum Firefox version, and Mozilla's built-in no-data-collection declaration.
+Upload `dist/hn-keyboard-boost-firefox-0.1.1.zip` as a listed extension. The Firefox build adds a stable Gecko add-on ID, a minimum Firefox version, and Mozilla's built-in no-data-collection declaration.
 
 Suggested listing notes:
 
@@ -30,7 +30,7 @@ Suggested listing notes:
 
 Chrome Web Store requires a Google developer registration. If you do not have one, create it at `https://chrome.google.com/webstore/devconsole/`; Google commonly requires a one-time developer registration fee.
 
-Upload `dist/hn-keyboard-boost-chrome-0.1.0.zip`.
+Upload `dist/hn-keyboard-boost-chrome-0.1.1.zip`.
 
 You will still need store listing assets, usually screenshots and promotional copy. The package includes generated extension icons.
 

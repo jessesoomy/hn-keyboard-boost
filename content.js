@@ -8,6 +8,7 @@
   }
 
   const SELECTED_CLASS = "hnkb-selected";
+  const LINK_SELECTED_CLASS = "hnkb-link-selected";
   const NUDGE_CLASS = "hnkb-nudge";
 
   const STYLE_ID = "hnkb-style";
@@ -22,6 +23,8 @@
 
   const state = {
     selectedId: null,
+    selectedLinkItemId: null,
+    selectedLinkIndex: -1,
     enabled: true,
     jumpBuffer: "",
     jumpTimer: null,
@@ -208,42 +211,68 @@
     });
   };
 
-  const showStatus = (message) => {
+  const clearCommentLinkSelection = () => {
+    document.querySelectorAll(`.${LINK_SELECTED_CLASS}`).forEach((el) => {
+      el.classList.remove(LINK_SELECTED_CLASS);
+    });
+  };
+
+  const resetCommentLinkSelection = () => {
+    clearCommentLinkSelection();
+    state.selectedLinkItemId = null;
+    state.selectedLinkIndex = -1;
+  };
+
+  const nudgeCurrentRow = () => {
+    const row = currentRow();
+
+    if (!row) return;
+
+    row.classList.remove(NUDGE_CLASS);
+    void row.offsetWidth;
+    row.classList.add(NUDGE_CLASS);
+
+    setManagedTimeout(() => {
+      row.classList.remove(NUDGE_CLASS);
+    }, 220);
+  };
+
+  const showStatus = (message, duration = 1200, title = "") => {
     removeElementById(STATUS_ID);
 
     const status = document.createElement("div");
     status.id = STATUS_ID;
     status.textContent = message;
+
+    if (title) {
+      status.title = title;
+    }
+
     document.body.appendChild(status);
 
     setManagedTimeout(() => {
       status.remove();
-    }, 1200);
+    }, duration);
   };
 
-  const showNudge = (message = "No target") => {
+  const showNudge = (message = "No target", duration = 700, title = "") => {
     removeElementById(NUDGE_ID);
-
-    const row = currentRow();
-
-    if (row) {
-      row.classList.remove(NUDGE_CLASS);
-      void row.offsetWidth;
-      row.classList.add(NUDGE_CLASS);
-
-      setManagedTimeout(() => {
-        row.classList.remove(NUDGE_CLASS);
-      }, 220);
-    }
+    nudgeCurrentRow();
 
     const nudge = document.createElement("div");
     nudge.id = NUDGE_ID;
     nudge.textContent = message;
+    nudge.style.setProperty("--hnkb-nudge-duration", `${duration}ms`);
+
+    if (title) {
+      nudge.title = title;
+    }
+
     document.body.appendChild(nudge);
 
     setManagedTimeout(() => {
       nudge.remove();
-    }, 700);
+    }, duration);
   };
 
   const showJump = () => {
@@ -285,6 +314,10 @@
     state.selectedId = item.id;
 
     clearSelection();
+
+    if (state.selectedLinkItemId !== item.id) {
+      resetCommentLinkSelection();
+    }
 
     item.row.classList.add(SELECTED_CLASS);
 
@@ -448,6 +481,76 @@
     });
   };
 
+  const getCommentLinks = (row = currentRow()) => {
+    if (!row || !isCommentPage()) return [];
+
+    return [...row.querySelectorAll(".commtext a[href]")]
+      .filter((link) => link.href && isVisible(link));
+  };
+
+  const highlightCommentLink = (link) => {
+    clearCommentLinkSelection();
+
+    if (!link) return;
+
+    link.classList.add(LINK_SELECTED_CLASS);
+    link.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
+  const getSelectedCommentLink = (options = {}) => {
+    const item = currentItem();
+    if (!item || !isCommentPage()) return null;
+
+    const links = getCommentLinks(item.row);
+    if (!links.length) return null;
+
+    if (state.selectedLinkItemId !== item.id) {
+      if (!options.selectFirst) return null;
+
+      state.selectedLinkItemId = item.id;
+      state.selectedLinkIndex = 0;
+    }
+
+    const index = Math.max(0, Math.min(state.selectedLinkIndex, links.length - 1));
+    state.selectedLinkIndex = index;
+
+    const link = links[index];
+    highlightCommentLink(link);
+
+    return link;
+  };
+
+  const selectCommentLink = (direction) => {
+    const item = currentItem();
+    if (!item || !isCommentPage()) return false;
+
+    const links = getCommentLinks(item.row);
+    if (!links.length) {
+      showNudge("No link in comment");
+      return false;
+    }
+
+    let index;
+
+    if (state.selectedLinkItemId === item.id && state.selectedLinkIndex >= 0) {
+      index = (state.selectedLinkIndex + direction + links.length) % links.length;
+    } else {
+      index = direction < 0 ? links.length - 1 : 0;
+    }
+
+    state.selectedLinkItemId = item.id;
+    state.selectedLinkIndex = index;
+
+    highlightCommentLink(links[index]);
+    showStatus(`Comment link ${index + 1}/${links.length}`);
+
+    return true;
+  };
+
+  const getOpenTargetLink = () => {
+    return getSelectedCommentLink({ selectFirst: true }) || getStoryLink() || getCommentsLink();
+  };
+
   const getUpvoteLink = () => {
     return currentRow()?.querySelector("a[id^='up_']");
   };
@@ -469,13 +572,60 @@
     return row.querySelector(".togg");
   };
 
-  const openLink = (link, message = "No link", newTab = false) => {
+  const sendRuntimeMessage = (message) => {
+    if (typeof browser !== "undefined" && browser.runtime?.sendMessage) {
+      return browser.runtime.sendMessage(message);
+    }
+
+    if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+      return new Promise((resolve, reject) => {
+        chrome.runtime.sendMessage(message, (response) => {
+          const error = chrome.runtime.lastError;
+
+          if (error) {
+            reject(error);
+            return;
+          }
+
+          resolve(response);
+        });
+      });
+    }
+
+    return Promise.reject(new Error("No extension runtime"));
+  };
+
+  const openPrivateLink = (href) => {
+    sendRuntimeMessage({ type: "HNKB_OPEN_PRIVATE", href })
+      .then((response) => {
+        if (!response?.ok) {
+          nudgeCurrentRow();
+          showStatus(
+            response?.error || "Private tab did not open. Check extension private-window access.",
+            5200,
+            response?.detail || ""
+          );
+        }
+      })
+      .catch((error) => {
+        nudgeCurrentRow();
+        showStatus(
+          "Private tab blocked. Enable private/incognito access for HN Keyboard Boost.",
+          5200,
+          error?.message || ""
+        );
+      });
+  };
+
+  const openLink = (link, message = "No link", mode = "same") => {
     if (!link) {
       showNudge(message);
       return false;
     }
 
-    if (newTab) {
+    if (mode === "private") {
+      openPrivateLink(link.href);
+    } else if (mode === "newTab") {
       window.open(link.href, "_blank", "noopener,noreferrer");
     } else {
       location.href = link.href;
@@ -627,6 +777,7 @@
       normalizeSelection();
     } else {
       clearSelection();
+      resetCommentLinkSelection();
       removeElementById(HELP_ID);
       removeElementById(NUDGE_ID);
       showStatus("HN Keyboard Boost disabled");
@@ -657,8 +808,9 @@
           <tr><td><code>Enter</code></td><td>jump immediately</td></tr>
           <tr><td><code>Esc</code></td><td>cancel number jump</td></tr>
           <tr><td><code>x</code></td><td>HN-native collapse / reveal</td></tr>
-          <tr><td><code>o</code> / <code>O</code></td><td>open / open in new tab</td></tr>
-          <tr><td><code>c</code></td><td>comments</td></tr>
+          <tr><td><code>n</code> / <code>b</code></td><td>next / previous link in comment</td></tr>
+          <tr><td><code>o</code> / <code>O</code> / <code>p</code></td><td>open selected comment link (or story link) / new tab / private tab</td></tr>
+          <tr><td><code>c</code> / <code>.</code></td><td>comments</td></tr>
           <tr><td><code>r</code></td><td>reply</td></tr>
           <tr><td><code>v</code></td><td>upvote</td></tr>
           <tr><td><code>m</code></td><td>more / next page</td></tr>
@@ -688,6 +840,12 @@
       .${SELECTED_CLASS} .commtext,
       .${SELECTED_CLASS} .titleline {
         background: #fff4e5 !important;
+      }
+
+      .${LINK_SELECTED_CLASS} {
+        outline: 2px solid #ff6600 !important;
+        outline-offset: 1px !important;
+        background: #ffe0bd !important;
       }
 
       .${NUDGE_CLASS} {
@@ -750,7 +908,9 @@
       #${JUMP_ID} {
         right: 16px;
         bottom: 16px;
+        max-width: min(520px, calc(100vw - 32px));
         padding: 8px 10px;
+        line-height: 1.4;
       }
 
       #${JUMP_ID} {
@@ -758,7 +918,7 @@
       }
 
       #${NUDGE_ID} {
-        animation: hnkb-nudge-pop 700ms ease-in-out;
+        animation: hnkb-nudge-pop var(--hnkb-nudge-duration, 700ms) ease-in-out;
       }
 
       @keyframes hnkb-nudge-pop {
@@ -859,15 +1019,16 @@
 
       case "o":
         event.preventDefault();
-        openLink(getStoryLink() || getCommentsLink(), "No story/comment link");
+        openLink(getOpenTargetLink(), isCommentPage() ? "No link in comment" : "No story/comment link");
         return true;
 
       case "O":
         event.preventDefault();
-        openLink(getStoryLink() || getCommentsLink(), "No story/comment link", true);
+        openLink(getOpenTargetLink(), isCommentPage() ? "No link in comment" : "No story/comment link", "newTab");
         return true;
 
       case "c":
+      case ".":
         event.preventDefault();
         openLink(getCommentsLink(), "No comments link");
         return true;
@@ -904,6 +1065,21 @@
       case "h":
         event.preventDefault();
         moveToIndex(findParentIndex(), "No parent");
+        return true;
+
+      case "n":
+        event.preventDefault();
+        selectCommentLink(1);
+        return true;
+
+      case "b":
+        event.preventDefault();
+        selectCommentLink(-1);
+        return true;
+
+      case "p":
+        event.preventDefault();
+        openLink(getSelectedCommentLink({ selectFirst: true }), "No link in comment", "private");
         return true;
 
       case "l":
@@ -986,6 +1162,7 @@
     state.controller.abort();
 
     clearSelection();
+    resetCommentLinkSelection();
 
     removeElementById(STYLE_ID);
     removeElementById(HELP_ID);
