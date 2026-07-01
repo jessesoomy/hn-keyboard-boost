@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Added viewport catch-up after mouse scrolling so item shortcuts resume from the visible item before acting.
+- Improved top-level thread catch-up for `[` / `]` to target the nearest directional top-level thread.
+
 ## 0.1.1
 
 - Added comment-link navigation with `n` / `b`.

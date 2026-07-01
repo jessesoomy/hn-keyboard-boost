@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HN Keyboard Boost",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Minimal keyboard navigation for Hacker News.",
   "content_scripts": [
     {

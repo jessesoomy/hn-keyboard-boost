@@ -9,6 +9,7 @@ HN Keyboard Boost adds lightweight shortcuts to `news.ycombinator.com` for movin
 | Key | Action |
 | --- | --- |
 | `j` / `k` | Next / previous visible item |
+| Item shortcuts | Catch up after mouse scroll before acting |
 | `h` / `l` | Parent / first child comment |
 | `J` / `K` | Next / previous sibling comment |
 | `[` / `]` | Previous / next top-level thread |
@@ -43,8 +44,8 @@ npm run package
 
 Outputs are written to `dist/`:
 
-- `dist/hn-keyboard-boost-firefox-0.1.1.zip`
-- `dist/hn-keyboard-boost-chrome-0.1.1.zip`
+- `dist/hn-keyboard-boost-firefox-0.1.2.zip`
+- `dist/hn-keyboard-boost-chrome-0.1.2.zip`
 - `dist/safari/`
 
 ## Local Development

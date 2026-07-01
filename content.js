@@ -345,6 +345,110 @@
     return selectIndex(index, options);
   };
 
+  const getRowViewportPosition = (row) => {
+    if (!row) return "missing";
+
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    const rect = row.getBoundingClientRect();
+
+    if (rect.bottom <= 0) return "above";
+    if (rect.top >= viewportHeight) return "below";
+
+    return "inside";
+  };
+
+  const findViewportCatchUpIndex = (position, filter = () => true) => {
+    const items = getItems();
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    const visibleIndexes = [];
+
+    items.forEach((item, index) => {
+      const rect = item.row.getBoundingClientRect();
+
+      if (rect.bottom > 0 && rect.top < viewportHeight && filter(item)) {
+        visibleIndexes.push(index);
+      }
+    });
+
+    if (!visibleIndexes.length) return -1;
+
+    return position === "below" ? visibleIndexes[visibleIndexes.length - 1] : visibleIndexes[0];
+  };
+
+  const catchUpToViewport = (options = {}) => {
+    const items = getItems();
+    const currentIndex = getCurrentIndex();
+    const current = items[currentIndex];
+
+    if (!current) return false;
+
+    const position = getRowViewportPosition(current.row);
+
+    if (position === "inside") return false;
+
+    const viewportIndex = findViewportCatchUpIndex(position, options.filter);
+
+    if (viewportIndex === -1 || viewportIndex === currentIndex) {
+      showNudge(options.emptyMessage || "No visible item");
+      return true;
+    }
+
+    const selected = selectIndex(viewportIndex, { scroll: false });
+
+    if (selected) {
+      showStatus("Caught up to visible item", 700);
+    }
+
+    return true;
+  };
+
+  const findTopLevelIndexFrom = (startIndex, direction) => {
+    const items = getItems();
+
+    for (let i = startIndex; i >= 0 && i < items.length; i += direction) {
+      if (items[i].depth === 0) {
+        return i;
+      }
+    }
+
+    return -1;
+  };
+
+  const catchUpToTopLevelViewport = (direction) => {
+    const items = getItems();
+    const currentIndex = getCurrentIndex();
+    const current = items[currentIndex];
+
+    if (!current) return false;
+
+    const position = getRowViewportPosition(current.row);
+
+    if (position === "inside") return false;
+
+    const edgeIndex = findViewportCatchUpIndex(direction < 0 ? "below" : "above");
+    const topLevelIndex = edgeIndex === -1 ? -1 : findTopLevelIndexFrom(edgeIndex, direction);
+
+    if (topLevelIndex === -1 || topLevelIndex === currentIndex) {
+      showNudge("No visible thread");
+      return true;
+    }
+
+    const target = items[topLevelIndex];
+    const selected = selectIndex(topLevelIndex, {
+      scroll: getRowViewportPosition(target.row) === "inside" ? false : undefined,
+    });
+
+    if (selected) {
+      showStatus("Caught up to visible thread", 700);
+    }
+
+    return true;
+  };
+
+  const moveBy = (delta, message = "No target") => {
+    return moveToIndex(getCurrentIndex() + delta, message);
+  };
+
   const moveToIndex = (newIndex, message = "No target") => {
     const items = getItems();
     const currentIndex = getCurrentIndex();
@@ -801,6 +905,7 @@
       <table>
         <tbody>
           <tr><td><code>j</code> / <code>k</code></td><td>next / previous visible item</td></tr>
+          <tr><td>item shortcuts</td><td>catch up after mouse scroll before acting</td></tr>
           <tr><td><code>h</code> / <code>l</code></td><td>parent / first child</td></tr>
           <tr><td><code>J</code> / <code>K</code></td><td>next / previous sibling</td></tr>
           <tr><td><code>[</code> / <code>]</code></td><td>previous / next top-level thread</td></tr>
@@ -994,17 +1099,17 @@
   };
 
   const handleStoryOrCommentNavigation = (event) => {
-    const currentIndex = getCurrentIndex();
-
     switch (event.key) {
       case "j":
         event.preventDefault();
-        moveToIndex(currentIndex + 1, "Already at last item");
+        if (catchUpToViewport()) return true;
+        moveBy(1, "Already at last item");
         return true;
 
       case "k":
         event.preventDefault();
-        moveToIndex(currentIndex - 1, "Already at first item");
+        if (catchUpToViewport()) return true;
+        moveBy(-1, "Already at first item");
         return true;
 
       case "g":
@@ -1019,27 +1124,32 @@
 
       case "o":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         openLink(getOpenTargetLink(), isCommentPage() ? "No link in comment" : "No story/comment link");
         return true;
 
       case "O":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         openLink(getOpenTargetLink(), isCommentPage() ? "No link in comment" : "No story/comment link", "newTab");
         return true;
 
       case "c":
       case ".":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         openLink(getCommentsLink(), "No comments link");
         return true;
 
       case "v":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         clickLink(getUpvoteLink(), "No upvote link");
         return true;
 
       case "r":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         openLink(getReplyLink(), "No reply link");
         return true;
 
@@ -1064,51 +1174,61 @@
     switch (event.key) {
       case "h":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         moveToIndex(findParentIndex(), "No parent");
         return true;
 
       case "n":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         selectCommentLink(1);
         return true;
 
       case "b":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         selectCommentLink(-1);
         return true;
 
       case "p":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         openLink(getSelectedCommentLink({ selectFirst: true }), "No link in comment", "private");
         return true;
 
       case "l":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         moveToIndex(findFirstChildIndex(), "No child");
         return true;
 
       case "J":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         moveToIndex(findNextSiblingIndex(), "No next sibling");
         return true;
 
       case "K":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         moveToIndex(findPreviousSiblingIndex(), "No previous sibling");
         return true;
 
       case "]":
         event.preventDefault();
+        if (catchUpToTopLevelViewport(1)) return true;
         moveToIndex(findNextTopLevelIndex(), "No next thread");
         return true;
 
       case "[":
         event.preventDefault();
+        if (catchUpToTopLevelViewport(-1)) return true;
         moveToIndex(findPreviousTopLevelIndex(), "No previous thread");
         return true;
 
       case "x":
         event.preventDefault();
+        if (catchUpToViewport()) return true;
         toggleCurrentCommentCollapse();
         return true;
 
